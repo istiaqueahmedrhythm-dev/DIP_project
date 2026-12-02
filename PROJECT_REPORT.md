@@ -1,7 +1,7 @@
 # Comprehensive Project Report: Bilingual English & Bengali License Plate Detection, DIP Pipeline & Automated Logger
 
 > **How to use this document to generate slides (for Gemini Chat):**
-> Attach or paste this report into Gemini and prompt: *"Using this project report, generate a clean, visually structured **18-slide** academic presentation for my Digital Image Processing (DIP) mid-term lab assessment. Keep each slide crisp (3–5 bullet points max), include exact DIP formulas where listed, note which saved visualization figure belongs on each slide, and keep `[INSERT COLAB RESULT]` placeholders clearly highlighted where I will paste my measured numbers after running on Google Colab."*
+> Attach or paste this report into Gemini and prompt: *"Using this project report, generate a clean, visually structured **14-slide** academic presentation for my Digital Image Processing (DIP) mid-term lab assessment. Keep each slide concise (3–5 short bullets max) — do **not** go overly deep into Surya OCR internals or low-level implementation details of individual stages; instead, focus clearly on **what each DIP stage does and why it is designed that way**. Note which saved visualization figure belongs on each slide, and keep `[INSERT COLAB RESULT]` placeholders highlighted where I will paste my measured Colab numbers."*
 
 ---
 
@@ -10,7 +10,7 @@
 * **Project Title:** Bilingual English & Bengali Vehicle License Plate Detection, Processing, and Automated Plate Number Logger
 * **Course Focus:** Digital Image Processing (DIP) Lab Project — Mid-Term Assessment
 * **Core Goal:** Build a transparent, single-notebook (`project.ipynb`, Google Colab–ready) **classical Digital Image Processing** pipeline capable of localizing, rectifying, enhancing, segmenting, reading, and logging both **Bangladeshi Bangla (BRTA)** and **English** vehicle license plates from static images—laying the foundation for a **real-time camera + YOLO (localization & character OCR)** system in the final phase.
-* **Key Pedagogical Philosophy:** Rather than treating Automatic License Plate Recognition (ALPR) as an opaque deep-learning black box, every intermediate DIP stage is implemented explicitly, visualized side-by-side, and evaluated quantitatively via a **5-step incremental ablation study**.
+* **Key Pedagogical Philosophy:** Rather than treating Automatic License Plate Recognition (ALPR) as an opaque deep-learning black box, every intermediate DIP stage is implemented explicitly, visualized side-by-side, and evaluated quantitatively on ground-truth localization IoU and controlled synthetic tilt recovery.
 
 ### Why Bilingual (Bangladeshi Bangla + English) Plates Are a Distinct DIP Problem
 
@@ -40,11 +40,10 @@
 3. *(Note on Future Datasets)* Plan to curate higher-diversity real-world Bangladeshi datasets, locally captured smartphone photos of **Bangladeshi English plates** (`data/demo_samples/english/`), and **synthetic generated Bangla plate datasets** (e.g., `zabir-nabil/bangla-synthetic-license-plates`) for controlled DIP evaluation and custom OCR model training.
 
 ### Data Ingestion & Evaluation Infrastructure
-* **Single-Notebook Architecture (`project.ipynb`):** All 35 cells (18 code cells) are 100% self-contained for Google Colab (**T4 GPU** recommended for Surya OCR) with optional Google Drive persistence (`USE_GOOGLE_DRIVE = True`) and zero duplicated external `.py` files to drift out of sync.
+* **Single-Notebook Architecture (`project.ipynb`):** All 33 cells (17 code cells) are 100% self-contained for Google Colab (**T4 GPU** recommended for Surya OCR) with optional Google Drive persistence (`USE_GOOGLE_DRIVE = True`) and zero duplicated external `.py` files to drift out of sync.
 * **Smart Multi-Subset & Auto-Format Ingestion:** `_find_subset_roots()` prints the downloaded Kaggle folder tree and automatically separates full-vehicle localization photos (`data/datasets/bengali_plates/`) from cropped character-recognition subsets (`data/datasets/bengali_ocr_crops/`) so Stage 2 never mixes cropped plates with full scenes. `_copy_paired_dataset()` and `load_dataset_entries(..., ann_format="auto")` auto-detect both **Pascal VOC `.xml`** and **YOLO `.txt`** annotations.
 * **Unified Annotation Parser & Unicode Safety:** `read_gt_boxes()` unifies standard 5-value YOLO boxes, YOLO polygon/OBB vertices, and Pascal VOC XML boxes (with whole-plate vs. character-union fallback) into `(x1, y1, x2, y2)` pixel coordinates for consistent **IoU** scoring. `load_image()` and `save_image()` use `np.fromfile` / `cv2.imdecode` / `cv2.imencode` to prevent Windows Unicode filename bugs.
-* **Unbiased Fixed-Seed Sampling:** Benchmarks and ablations draw random samples via `random.Random(seed=42).sample(...)` instead of taking the first `N` alphabetical filenames—eliminating camera-session ordering bias while remaining 100% reproducible.
-* **Hand-Labeled Text Ground Truth (`data/labels/plate_text_gt.csv`):** `export_labeling_kit()` exports numbered contact sheets (`label_sheet_bengali.png`, `label_sheet_english.png`) and a pre-filled CSV template for the exact 30 random ablation plates (15 Bangla + 15 English), unlocking true **Exact Match (%)** and **Character Error Rate (CER %)** scoring.
+* **Unbiased Fixed-Seed Sampling:** Stage 2 benchmarks and end-to-end demos draw random samples via `random.Random(seed=42).sample(...)` instead of taking the first `N` alphabetical filenames—eliminating camera-session ordering bias while remaining 100% reproducible.
 
 ---
 
@@ -169,7 +168,7 @@ Input Vehicle Image (BGR)
 
 ---
 
-### Stage 6: Bilingual Recognition (Surya OCR), Stepwise Ablation & Plate Logger (Notebook Sections 13–15)
+### Stage 6: Bilingual Recognition (Surya OCR) & Automated Plate Logger (Notebook Sections 13–14)
 * **Why Surya OCR (`surya-ocr>=0.15.0,<0.18.0`) Instead of EasyOCR / Tesseract / Standard PaddleOCR:**
   * **EasyOCR & Tesseract** frequently drop Bengali vowel signs (*kar*) and misread conjuncts (*juktakkhor*) on embossed plate fonts; **standard PaddleOCR** does not ship a built-in `lang="bn"` model out of the box.
   * **Surya OCR** uses a modern multilingual Transformer/VLM recognizer with native Bengali + English support, handling complex Bengali diacritics and two-line layouts significantly better.
@@ -178,14 +177,6 @@ Input Vehicle Image (BGR)
 * **Honest End-to-End Pipeline & Excel-Safe Logger (`PlateLogger` → `logs/plate_log.csv`):**
   * Defaults to **`use_gt_fallback=False`** so reported end-to-end results honestly reflect Stage 2 performance.
   * Logs explicit **`crop_source`** alongside timestamp, image name, dataset, layout, script, plate number, confidence, format validity, OCR variant, and crop path using **`encoding="utf-8-sig"`** (renders Bengali cleanly in Microsoft Excel), with duplicate suppression and a real-time `cooldown_seconds` hook.
-* **5-Step Incremental DIP Ablation (`run_ocr_ablation`):**
-  Tests the exact same `seed=42` random sample across 5 progressive stages to isolate each DIP module's real effect:
-  1. `S0_raw` (raw GT crop)
-  2. `S1_upscale_pad` (160 px resize + 16 px white padding only)
-  3. `S2_+deskew` (+ Stage 3 geometric rectification)
-  4. `S3_+shadow_norm` (+ Stage 4 polarity + morphological shadow removal + light sharpening)
-  5. `S4_+binarized_clean` (+ Stage 4 Sauvola + gentle CC cleaning)
-  Automatically reports **Exact Match (%)** and **Levenshtein CER (%)** once `data/labels/plate_text_gt.csv` is populated, and runs in GPU batches (`batch_size=16`, default `N=10` per language) for fast execution on Colab T4.
 * **Saved Figure:** `stage6_end_to_end_summary.png`.
 
 ---
@@ -206,7 +197,7 @@ Input Vehicle Image (BGR)
 
 ## 6. Experimental Results Placeholders (Fill After Running on Google Colab)
 
-> **Before presenting:** Run `project.ipynb` top-to-bottom on Google Colab (T4 GPU), fill `data/labels/plate_text_gt.csv` (30 plates), re-run Section 15, and replace every `[INSERT COLAB RESULT]` slot below with your actual measured numbers!
+> **Before presenting:** Run `project.ipynb` top-to-bottom on Google Colab (T4 GPU) and replace every `[INSERT COLAB RESULT]` slot below with your actual measured numbers!
 
 ### A. Stage 2 Classical DIP Localization Benchmark (`N=50` random sample, `seed=42`)
 | Dataset | Top-1 (IoU ≥ 0.5) | Top-1 (IoU ≥ 0.3) | Top-5 Recall (IoU ≥ 0.5) | Mean Top-1 IoU | Avg ms/img |
@@ -220,14 +211,11 @@ Input Vehicle Image (BGR)
 | Sample Plate | `+12.0°` | `[INSERT °]` | `[INSERT °]` | `[Hough / Projection]` |
 | Sample Plate | `-10.0°` | `[INSERT °]` | `[INSERT °]` | `[Hough / Projection]` |
 
-### C. Stage 6 Stepwise DIP Ablation with Surya OCR (`N=10` random plates per language, `seed=42`)
-| Step | Bangla Exact Match % | Bangla CER % | English Exact Match % | English CER % |
-| :--- | :---: | :---: | :---: | :---: |
-| `S0_raw` | `[INSERT]` | `[INSERT]` | `[INSERT]` | `[INSERT]` |
-| `S1_upscale_pad` | `[INSERT]` | `[INSERT]` | `[INSERT]` | `[INSERT]` |
-| `S2_+deskew` | `[INSERT]` | `[INSERT]` | `[INSERT]` | `[INSERT]` |
-| `S3_+shadow_norm` | `[INSERT]` | `[INSERT]` | `[INSERT]` | `[INSERT]` |
-| `S4_+binarized_clean` | `[INSERT]` | `[INSERT]` | `[INSERT]` | `[INSERT]` |
+### C. Stage 6 End-to-End Live Log Sample (`logs/plate_log.csv`, `use_gt_fallback=False`)
+| Image | Dataset | Layout | Script | Recognized Plate | Confidence | Format Valid |
+| :--- | :---: | :---: | :---: | :--- | :---: | :---: |
+| `[INSERT]` | Bengali | `2-line` | `BN` | `[INSERT PLATE]` | `[INSERT]` | `[True/False]` |
+| `[INSERT]` | English | `1-line` | `EN` | `[INSERT PLATE]` | `[INSERT]` | `[True/False]` |
 
 ---
 
@@ -247,8 +235,8 @@ Input Vehicle Image (BGR)
 
 ## 8. Planned Improvements & Future Work (Final Real-Time System)
 
-### Short-Term Improvements (Mid-Term Polish)
-* **Complete 30-Plate Hand-Labeling:** Fill `data/labels/plate_text_gt.csv` via the auto-generated contact sheets to report true **Exact Match (%)** and **CER (%)** across all 5 ablation steps.
+### Short-Term Improvements (Post–Mid-Term / Final Evaluation)
+* **Ground-Truth Text Labeling & 5-Step DIP Ablation:** Hand-label or pull ground-truth text strings (from OCR-labeled / synthetic datasets) to run a full **5-step incremental DIP ablation** (`S0_raw` → `S1_upscale_pad` → `S2_+deskew` → `S3_+shadow_norm` → `S4_+binarized_clean`) with true **Exact Match (%)** and **Character Error Rate (CER %)**.
 * **Curate Better Real-World & Synthetic Generated Datasets:** Search for cleaner multi-region Bangladeshi datasets, generate controlled **synthetic Bangla & English plates** (e.g., `zabir-nabil/bangla-synthetic-license-plates`) with exact ground-truth labels for rigorous blur/tilt/OCR testing, and add 15–30 smartphone photos of real **Bangladeshi English plates**.
 * **Validation-Split Parameter Tuning:** Tune Stage 2 morphological kernels and 5-cue weights on a small dev set separate from the final test set.
 * **Classical Digit Classifier Add-on:** Optionally add a classical **HOG + SVM** or **Template Matching** recognizer on Stage 5's segmented bottom-line digits (`০–৯` / `0–9`) for pure-DIP recognition credit.
@@ -268,23 +256,21 @@ Because Stages 1–6 are modular inside `project.ipynb`, upgrading to a real-tim
 
 ---
 
-## 9. Suggested 18-Slide Presentation Outline (For Gemini Slide Generator)
+## 9. Suggested 14-Slide Presentation Outline (For Gemini Slide Generator)
+
+> **Slide Style Guidance:** Keep every stage slide high-level and presentation-friendly—avoid code-level minutiae or deep Surya OCR architecture details, and emphasize **why** each DIP choice was made.
 
 1. **Slide 1 — Title Slide:** Bilingual English & Bengali License Plate Detection, DIP Pipeline & Logger (Course, Student Name/ID, Instructor, Date).
-2. **Slide 2 — Problem Statement & Bilingual Motivation:** Why Bangladeshi ALPR is uniquely challenging (2-line Bangla + Matra + white/green plates vs. 1-line English; mid-term classical DIP focus → final real-time YOLO goal).
-3. **Slide 3 — Datasets, Authors & Evaluation Protocol:** KUET Bangla Dataset (*Syed Nahin Hossain & Md. Zahim Hassan*) + English VOC Dataset (*Andrew Maranhão*), multi-subset auto-separation, unbiased `seed=42` random sampling, and 30-plate hand-labeled GT kit.
-4. **Slide 4 — End-to-End System Architecture:** Clean flowchart from raw BGR vehicle photo → Stages 1–6 → `logs/plate_log.csv` (single self-contained Colab notebook).
-5. **Slide 5 — Stage 1a: Spatial-Domain Pre-processing:** Aspect-preserving resize (`w=800`, scale tracking), Grayscale, Auto-Gamma Power-Law LUT formula, Unsharp Masking formula, Laplacian Variance sharpness *(Insert `stage1_bengali_pipeline.png`)*.
-6. **Slide 6 — Stage 1b: Spatial Filter & Histogram Comparisons:** Why Bilateral beats Gaussian/Median (edge preservation) and why CLAHE beats Global HE with intensity histograms *(Insert `stage1_bengali_denoise_comparison.png` & `stage1_bengali_clahe_comparison.png`)*.
-7. **Slide 7 — Stage 2a: Classical DIP Localization (Dual-Kernel Morphology):** Black-Hat formula, Sobel $|G_x|$, Otsu thresholding, and our **Wide (`21×5`) vs. Compact (`15×5` + `7×11` vertical-bridge)** dual-pass morphology for 1-line English & 2-line Bangla plates *(Insert `stage2_bengali_localization.png`)*.
-8. **Slide 8 — Stage 2b: Multi-Cue Scoring, NMS & Localization Benchmark:** 5-cue DIP score breakdown (horizontal stroke transitions, edge density, contrast, extent, sky prior), Top-1 IoU vs. Top-5 Recall table, and Best Hits vs. Failure Cases *(Insert `stage2_bengali_hits_vs_failures.png`)*.
-9. **Slide 9 — Stage 3a: Geometric Rectification (Deskew & Homography):** 4-Corner Perspective Warp vs. Length-Weighted Hough Lines (using plate edges & Bengali Matra) vs. Projection Profile Variance fallback + `BORDER_REPLICATE` affine rotation *(Insert `stage3_bengali_rectification.png`)*.
-10. **Slide 10 — Stage 3b: Quantitative Tilt Validation:** Controlled Synthetic Tilt Recovery Test (`+12.0°` & `-10.0°` artificial tilt → measured recovery error $|\theta_{\text{est}} - \theta_{\text{true}}|$) *(Insert `stage3_bengali_synthetic_tilt_test.png`)*.
-11. **Slide 11 — Stage 4: Polarity, Shadow Removal, Binarization & Cleaning:** Automatic light-on-dark polarity inversion, Morphological Background Division formula, Otsu vs. Adaptive vs. wide-window Sauvola ($k=0.15$), and Bengali-safe border-aware CC cleaning *(Insert `stage4_bengali_binarization.png`)*.
-12. **Slide 12 — Stage 5: Projection Profiles & Bengali Matra Segmentation:** Horizontal Projection $H(y)$ automatic 1-line vs. 2-line split, Matra row peak, Vertical Projection $V(x)$, and script-aware `word` (Line 1) vs. `char` (Line 2 / English) token extraction *(Insert `stage5_bengali_segmentation.png` & `stage5_english_segmentation.png`)*.
-13. **Slide 13 — Stage 6a: Bilingual Recognition via Surya OCR:** Why Surya OCR v1 (pure PyTorch, native Bengali conjuncts/vowel signs) over EasyOCR/Tesseract/PaddleOCR, white-padded DIP variants, HTML tag stripping & top-to-bottom reading-order sort.
-14. **Slide 14 — Stage 6b: End-to-End Demo & Honest UTF-8-SIG Plate Logger:** `use_gt_fallback=False`, explicit `crop_source`, Excel-safe UTF-8-SIG `logs/plate_log.csv`, duplicate suppression & cooldown hook *(Insert `stage6_end_to_end_summary.png`)*.
-15. **Slide 15 — Stage 6c: 5-Step Incremental DIP Ablation Study:** Comparing `S0_raw` → `S1_upscale_pad` → `S2_+deskew` → `S3_+shadow_norm` → `S4_+binarized_clean` (batched Surya OCR) to isolate each DIP stage's real contribution using Exact Match (%) and Levenshtein CER (%).
-16. **Slide 16 — DIP Curriculum Coverage Summary:** Compact mapping table linking every textbook DIP chapter implemented (Point Ops, Histograms, Spatial Filters, Morphology, Edges, Geometry, Thresholding & Segmentation) to its exact notebook section.
-17. **Slide 17 — Critical Self-Evaluation & Known Limitations:** Classical localization sensitivity in clutter, untuned heuristics, decoupled Stage 5/6, Surya speed vs. real-time needs, and dataset coverage gaps (Bangladeshi English plates & synthetic data needs).
-18. **Slide 18 — Planned Improvements & Real-Time YOLO + CRNN Roadmap:** Better real-world & synthetic generated Bangladeshi datasets, YOLOv8n/v11n Stage 2 replacement, **custom 2nd-stage YOLO / CRNN Bangla OCR + BRTA dictionary post-correction**, ByteTrack live camera tracking, Laplacian sharpness gating, temporal majority voting, and Q&A.
+2. **Slide 2 — Problem Statement & Bilingual Motivation:** Why Bangladeshi ALPR is uniquely challenging (2-line Bangla + connected Matra + white/green plates vs. 1-line English) and why we build a transparent classical DIP mid-term model before adding real-time YOLO later.
+3. **Slide 3 — Datasets & Evaluation Protocol:** KUET Bangla Dataset (*Syed Nahin Hossain & Md. Zahim Hassan*) + English VOC Dataset (*Andrew Maranhão*) — *why* we separate localization vs. OCR subsets, unify YOLO/VOC boxes, and evaluate on an unbiased fixed-seed random sample (`seed=42`).
+4. **Slide 4 — End-to-End System Architecture:** High-level flowchart (Raw Vehicle Photo → Stages 1–6 → `logs/plate_log.csv`) in a single self-contained Google Colab notebook.
+5. **Slide 5 — Stage 1: Spatial Pre-processing (*Why This Order?*):** Resize (`w=800`) so fixed DIP kernels behave consistently; Auto-Gamma corrects dark/glare lighting; **Bilateral denoising runs before CLAHE** so contrast enhancement sharpens plate text without amplifying noise *(Insert `stage1_bengali_pipeline.png` & `stage1_bengali_clahe_comparison.png`)*.
+6. **Slide 6 — Stage 2: Classical DIP Localization (*Why Dual-Kernel Morphology?*):** Black-Hat isolates dark letters on bright plates; Sobel $|G_x|$ targets vertical character strokes over horizontal bumpers; **Wide vs. Compact dual closing** handles both 1-line English and 2-line Bangla layouts; multi-cue scoring rejects grilles/headlights *(Insert `stage2_bengali_localization.png`)*.
+7. **Slide 7 — Stage 2 Benchmark & Failure Case Analysis:** Top-1 IoU vs. Top-5 Recall (`N=50`) + Best Hits vs. Failure Cases — showing *why* classical contours struggle in cluttered scenes and motivating YOLO for the final phase *(Insert `stage2_bengali_hits_vs_failures.png`)*.
+8. **Slide 8 — Stage 3: Geometric Rectification (*Why Deskew Before Thresholding?*):** Height standardization for stable edges; 4-Corner Homography with Hough Lines (leveraging plate borders & Bengali Matra) and Projection Variance fallback; `BORDER_REPLICATE` avoids fake dark borders; Synthetic `+12°/-10°` tilt proof *(Insert `stage3_bengali_rectification.png` & `stage3_bengali_synthetic_tilt_test.png`)*.
+9. **Slide 9 — Stage 4: Polarity, Shadow Removal & Cleaning (*Why Not Plain Otsu?*):** Auto-polarity handles light-on-dark plates; Morphological Background Division removes partial cast shadows; wide-window Sauvola avoids hollowing thick strokes; border-aware CC cleaning removes frames/bolts while preserving small Bengali marks *(Insert `stage4_bengali_binarization.png`)*.
+10. **Slide 10 — Stage 5: Projection Profiles & Script-Aware Segmentation (*Why Word vs. Char Mode?*):** Horizontal Projection $H(y)$ separates 2-line Bangla from 1-line English without ML; Bengali **Matra** connects Line 1 characters (explaining *why* Line 1 uses word grouping while Line 2 digits & English plates use character slicing) *(Insert `stage5_bengali_segmentation.png` & `stage5_english_segmentation.png`)*.
+11. **Slide 11 — Stage 6: Bilingual Recognition (Surya OCR) & Plate Logger (*High-Level*):** *Why* Surya OCR is used at mid-term (stronger native Bengali diacritic support than EasyOCR/Tesseract) with white-padded dark-on-light DIP crops, honest `use_gt_fallback=False` demo, and Excel-safe UTF-8-SIG `logs/plate_log.csv` *(Insert `stage6_end_to_end_summary.png`)*.
+12. **Slide 12 — DIP Course Concepts Summary:** Clean one-glance table mapping textbook DIP concepts (Point Ops, Histograms, Spatial Filters, Morphology, Edges, Geometry, Thresholding & Segmentation) to our pipeline stages.
+13. **Slide 13 — Limitations & Critical Self-Evaluation:** Classical localization sensitivity in clutter, untuned heuristics, decoupled Stage 5/6, Surya speed vs. real-time video, and dataset gaps (Bangladeshi English plates & synthetic data).
+14. **Slide 14 — Future Work & Real-Time YOLO + CRNN Roadmap:** Better real-world & synthetic generated datasets, fine-tuned YOLOv8n localization, **custom YOLO/CRNN Bangla OCR + BRTA post-correction**, ByteTrack live camera tracking, Laplacian sharpness gating, temporal majority voting, and Q&A.
