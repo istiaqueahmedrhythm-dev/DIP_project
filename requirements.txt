@@ -1,0 +1,11 @@
+opencv-python
+numpy
+matplotlib
+scikit-image
+pandas
+pillow
+transformers>=4.50.0,<5.0.0
+surya-ocr>=0.15.0,<0.18.0
+ultralytics
+kagglehub
+transformers>=4.50.0,<5.0.0
