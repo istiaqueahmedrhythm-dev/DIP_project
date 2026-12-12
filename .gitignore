@@ -1,0 +1,74 @@
+# =============================================================================
+# Python & Bytecode
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+
+# =============================================================================
+# Virtual Environments
+# =============================================================================
+.venv/
+venv/
+env/
+ENV/
+
+# =============================================================================
+# Jupyter Notebook
+# =============================================================================
+.ipynb_checkpoints/
+*.ipynb
+
+# =============================================================================
+# Secrets & API Credentials
+# =============================================================================
+.env
+.env.*
+kaggle.json
+*.pem
+*.key
+
+# =============================================================================
+# IDE & OS Junk
+# =============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =============================================================================
+# Project Datasets, Weights & Generated Outputs
+# =============================================================================
+# Downloaded Kaggle datasets (re-downloadable via project.py / project.ipynb)
+data/datasets/*
+!data/datasets/.gitkeep
+
+# Generated crops & stage visualization figures
+data/outputs/*
+!data/outputs/.gitkeep
+
+# Trained model weights (YOLO / CRNN / Surya caches)
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.engine
+models/*.bin
+models/*.safetensors
+
+# Runtime plate logs
+logs/*.csv
+logs/*.log
+
+# =============================================================================
+# Local Project Notes & Reports
+# =============================================================================
+PROJECT_REPORT.md
+TODO.md
