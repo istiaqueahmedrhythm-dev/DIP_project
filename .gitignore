@@ -51,6 +51,10 @@ desktop.ini
 data/datasets/*
 !data/datasets/.gitkeep
 
+# Generated unified YOLO training dataset
+data/yolo_dataset/*
+!data/yolo_dataset/.gitkeep
+
 # Generated crops & stage visualization figures
 data/outputs/*
 !data/outputs/.gitkeep
